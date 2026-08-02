@@ -1,0 +1,10 @@
+/build/
+/result
+/result-*
+.direnv/
+.envrc.local
+compile_commands.json
+*.o
+*.a
+*.so
+.cache/
