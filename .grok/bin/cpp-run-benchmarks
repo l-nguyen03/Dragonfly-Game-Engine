@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Configure, build, and run all Google Benchmark binaries under build/benchmarks/.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: cpp-run-benchmarks [benchmark flags...]
+
+Configure build/ if needed, build all targets, then run every executable
+found under build/benchmarks/ (co-located *.bench.cpp → build/benchmarks/<module>/).
+
+Extra arguments are forwarded to each benchmark binary
+(e.g. --benchmark_filter=BM_Smoke, --benchmark_min_time=0.1s).
+
+Requires: cmake, ninja, google-benchmark (nix develop)
+          DRAGONFLY_BUILD_BENCHMARKS=ON (default)
+EOF
+}
+
+repo_root() {
+  if git rev-parse --show-toplevel >/dev/null 2>&1; then
+    git rev-parse --show-toplevel
+    return
+  fi
+  local dir
+  dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  echo "$dir"
+}
+
+ensure_configured() {
+  local root="$1"
+  local build_dir="$root/build"
+  if [[ ! -f "$build_dir/CMakeCache.txt" ]]; then
+    cmake -B "$build_dir" -GNinja \
+      -DDRAGONFLY_BUILD_TESTS=ON \
+      -DDRAGONFLY_BUILD_BENCHMARKS=ON
+  fi
+}
+
+collect_benchmarks() {
+  local bench_root="$1"
+  if [[ ! -d "$bench_root" ]]; then
+    return 0
+  fi
+  # Executables only; skip CMake intermediates if any.
+  find "$bench_root" -type f -executable ! -name '*.cmake' ! -name 'CMake*' | sort
+}
+
+main() {
+  if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+  fi
+
+  if ! command -v cmake >/dev/null 2>&1; then
+    echo "cpp-run-benchmarks: cmake not found on PATH" >&2
+    echo "  Enter the dev shell: nix develop  (or enable direnv)" >&2
+    exit 127
+  fi
+
+  local root
+  root="$(repo_root)"
+  cd "$root"
+
+  ensure_configured "$root"
+
+  if grep -q 'DRAGONFLY_BUILD_BENCHMARKS:BOOL=OFF' "$root/build/CMakeCache.txt" 2>/dev/null; then
+    cmake -B "$root/build" -DDRAGONFLY_BUILD_BENCHMARKS=ON
+  fi
+
+  cmake --build "$root/build"
+
+  local bench_root="$root/build/benchmarks"
+  local -a bins=()
+  mapfile -t bins < <(collect_benchmarks "$bench_root")
+
+  if [[ ${#bins[@]} -eq 0 ]]; then
+    echo "cpp-run-benchmarks: no benchmark executables under $bench_root" >&2
+    echo "  Ensure DRAGONFLY_BUILD_BENCHMARKS=ON and at least one df_add_benchmark target." >&2
+    exit 1
+  fi
+
+  local status=0
+  local bin
+  for bin in "${bins[@]}"; do
+    echo "==> $bin"
+    if ! "$bin" "$@"; then
+      status=1
+    fi
+  done
+  exit "$status"
+}
+
+main "$@"

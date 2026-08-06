@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Lint C++ sources with clang-tidy (Google-oriented checks via project .clang-tidy).
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: cpp-lint [options] [files...]
+
+Lint C++ sources with clang-tidy (Google Code Style checks).
+
+With no files, lints all C++ sources under src/.
+Uses the compilation database at build/ (same as .clangd).
+
+Options:
+  --fix        Apply clang-tidy fixes where possible
+  -h, --help    Show this help
+
+Requires: clang-tidy (nix develop / clang-tools)
+          build/compile_commands.json (cmake -B build)
+EOF
+}
+
+repo_root() {
+  if git rev-parse --show-toplevel >/dev/null 2>&1; then
+    git rev-parse --show-toplevel
+    return
+  fi
+  local dir
+  dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  echo "$dir"
+}
+
+collect_default_sources() {
+  local root="$1"
+  if [[ ! -d "$root/src" ]]; then
+    return 0
+  fi
+  find "$root/src" -type f \( \
+    -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cxx' -o \
+    -name '*.h' -o -name '*.hh' -o -name '*.hpp' -o -name '*.hxx' \
+  \) | sort
+}
+
+fallback_checks() {
+  # Used only when .clang-tidy is missing
+  echo 'google-*,clang-analyzer-*,bugprone-*,performance-*,portability-*,modernize-*,readability-*,-modernize-use-trailing-return-type,-readability-identifier-length'
+}
+
+main() {
+  local fix=0
+  local -a files=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      --fix)
+        fix=1
+        shift
+        ;;
+      --)
+        shift
+        files+=("$@")
+        break
+        ;;
+      -*)
+        echo "cpp-lint: unknown option: $1" >&2
+        usage >&2
+        exit 2
+        ;;
+      *)
+        files+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  if ! command -v clang-tidy >/dev/null 2>&1; then
+    echo "cpp-lint: clang-tidy not found on PATH" >&2
+    echo "  Enter the dev shell: nix develop  (or enable direnv)" >&2
+    echo "  Package: clang-tools" >&2
+    exit 127
+  fi
+
+  local root
+  root="$(repo_root)"
+  cd "$root"
+
+  local build_dir="$root/build"
+  local compile_db="$build_dir/compile_commands.json"
+  if [[ ! -f "$compile_db" ]]; then
+    echo "cpp-lint: missing $compile_db" >&2
+    echo "  Configure first, e.g.: cmake -B build -GNinja && cmake --build build" >&2
+    exit 1
+  fi
+
+  if [[ ${#files[@]} -eq 0 ]]; then
+    mapfile -t files < <(collect_default_sources "$root")
+  fi
+
+  if [[ ${#files[@]} -eq 0 ]]; then
+    echo "cpp-lint: no C++ sources found under src/" >&2
+    exit 0
+  fi
+
+  local -a tidy_args=(-p "$build_dir")
+  if [[ ! -f "$root/.clang-tidy" ]]; then
+    tidy_args+=(-checks="$(fallback_checks)" -format-style=google)
+  fi
+  if [[ "$fix" -eq 1 ]]; then
+    tidy_args+=(-fix)
+  fi
+
+  clang-tidy "${tidy_args[@]}" "${files[@]}"
+}
+
+main "$@"

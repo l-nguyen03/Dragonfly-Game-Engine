@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Format C++ sources with clang-format (Google style via project .clang-format).
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: cpp-format [options] [files...]
+
+Format C++ sources with clang-format (Google Code Style).
+
+With no files, formats all C++ sources under src/.
+
+Options:
+  --check       Dry-run; exit non-zero if any file would change
+  -h, --help    Show this help
+
+Requires: clang-format (nix develop / clang-tools)
+EOF
+}
+
+repo_root() {
+  if git rev-parse --show-toplevel >/dev/null 2>&1; then
+    git rev-parse --show-toplevel
+    return
+  fi
+  local dir
+  dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  echo "$dir"
+}
+
+collect_default_sources() {
+  local root="$1"
+  if [[ ! -d "$root/src" ]]; then
+    return 0
+  fi
+  find "$root/src" -type f \( \
+    -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cxx' -o \
+    -name '*.h' -o -name '*.hh' -o -name '*.hpp' -o -name '*.hxx' \
+  \) | sort
+}
+
+style_args() {
+  local root="$1"
+  if [[ -f "$root/.clang-format" ]]; then
+    echo "-style=file"
+  else
+    echo "-style=Google"
+  fi
+}
+
+main() {
+  local check=0
+  local -a files=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      --check)
+        check=1
+        shift
+        ;;
+      --)
+        shift
+        files+=("$@")
+        break
+        ;;
+      -*)
+        echo "cpp-format: unknown option: $1" >&2
+        usage >&2
+        exit 2
+        ;;
+      *)
+        files+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  if ! command -v clang-format >/dev/null 2>&1; then
+    echo "cpp-format: clang-format not found on PATH" >&2
+    echo "  Enter the dev shell: nix develop  (or enable direnv)" >&2
+    echo "  Package: clang-tools" >&2
+    exit 127
+  fi
+
+  local root
+  root="$(repo_root)"
+  cd "$root"
+
+  if [[ ${#files[@]} -eq 0 ]]; then
+    mapfile -t files < <(collect_default_sources "$root")
+  fi
+
+  if [[ ${#files[@]} -eq 0 ]]; then
+    echo "cpp-format: no C++ sources found under src/" >&2
+    exit 0
+  fi
+
+  local style
+  style="$(style_args "$root")"
+
+  if [[ "$check" -eq 1 ]]; then
+    # --dry-run -Werror: non-zero if formatting would change a file
+    clang-format --dry-run -Werror "$style" "${files[@]}"
+  else
+    clang-format -i "$style" "${files[@]}"
+  fi
+}
+
+main "$@"

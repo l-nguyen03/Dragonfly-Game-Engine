@@ -24,6 +24,9 @@
 
       cmakeFlags = [
         "-GNinja"
+        "-Bbuild"
+        "-DDRAGONFLY_BUILD_TESTS=OFF"
+        "-DDRAGONFLY_BUILD_BENCHMARKS=OFF"
       ];
     };
   in {
@@ -40,7 +43,10 @@
         gcc
         gdb
         ccache
+        clang-tools
         sfml
+        gtest
+        gbenchmark
       ];
 
       env = {

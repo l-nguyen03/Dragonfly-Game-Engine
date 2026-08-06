@@ -8,11 +8,19 @@ C++23 game engine (SFML). Build with Nix flake + CMake/Ninja.
 - Generator: Ninja (`CMAKE_GENERATOR=Ninja`). Export compile commands.
 - Local: configure/build under `build/`. Package: `nix build`. Binary: `dragonfly`.
 - Do not commit `build/`, `result`, `.direnv/`, or caches.
+- **Format / lint** (Google style): `.grok/bin/cpp-format`, `.grok/bin/cpp-lint` (`clang-tools` in the dev shell). Config: `.clang-format`, `.clang-tidy`.
+- **Tests / benchmarks**: `.grok/bin/cpp-run-tests`, `.grok/bin/cpp-run-benchmarks` (Google Test / Google Benchmark; `gtest` and `gbenchmark` in the dev shell).
+  - Co-locate `*.test.cpp` / `*.bench.cpp` with the unit under test; register via `df_add_gtest` / `df_add_benchmark` in that module’s `CMakeLists.txt`.
+  - Binaries land under `build/tests/<module>/` and `build/benchmarks/<module>/`.
+  - Root options: `DRAGONFLY_BUILD_TESTS`, `DRAGONFLY_BUILD_BENCHMARKS` (ON by default locally; OFF for `nix build`).
+- **Git hooks**: once per clone, `git config core.hooksPath .githooks` (pre-commit formats staged C++ via `cpp-format`).
+- **CI** (GitHub Actions): `.github/workflows/ci.yml` — format check (`cpp-format --check`), then configure/build + `cpp-lint` + `ctest` in the flake dev shell.
 
 ## C++
 
 - Standard: C++23.
 - When writing or reviewing C++: follow skill **`cpp`** (`.grok/skills/cpp/SKILL.md`).
+- When designing unit tests or microbenchmarks: skill **`cpp-test-design`** (builds on **`cpp`**).
 - **Layout**: co-locate units — `foo.hpp` and `foo.cpp` for the same thing live in the same directory. Do not split headers into a remote `include/` tree and sources into `src/` by default.
 
 ## Reviews
