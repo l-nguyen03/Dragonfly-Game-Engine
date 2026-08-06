@@ -5,6 +5,7 @@
 .envrc.local
 compile_commands.json
 *.o
+.clangd
 *.a
 *.so
 .cache/

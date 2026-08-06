@@ -1,0 +1,16 @@
+# Google Code Style–oriented checks.
+# Project layout: sources and headers co-located under src/ (no remote include/).
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  google-*,
+  bugprone-*,
+  performance-*,
+  portability-*,
+  modernize-*,
+  readability-*,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length
+HeaderFilterRegex: 'src/.*'
+FormatStyle: google

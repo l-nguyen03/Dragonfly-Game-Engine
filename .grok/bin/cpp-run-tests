@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Configure, build, and run all Google Test targets (CTest).
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: cpp-run-tests [ctest options...]
+
+Configure build/ if needed, build all targets, then run every discovered
+unit test via ctest (co-located *.test.cpp → build/tests/<module>/).
+
+Extra arguments are forwarded to ctest (e.g. -R smoke, -j4, --verbose).
+
+Requires: cmake, ninja, gtest (nix develop)
+          DRAGONFLY_BUILD_TESTS=ON (default)
+EOF
+}
+
+repo_root() {
+  if git rev-parse --show-toplevel >/dev/null 2>&1; then
+    git rev-parse --show-toplevel
+    return
+  fi
+  local dir
+  dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  echo "$dir"
+}
+
+ensure_configured() {
+  local root="$1"
+  local build_dir="$root/build"
+  if [[ ! -f "$build_dir/CMakeCache.txt" ]]; then
+    cmake -B "$build_dir" -GNinja \
+      -DDRAGONFLY_BUILD_TESTS=ON \
+      -DDRAGONFLY_BUILD_BENCHMARKS=ON
+  fi
+}
+
+main() {
+  if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+  fi
+
+  if ! command -v cmake >/dev/null 2>&1; then
+    echo "cpp-run-tests: cmake not found on PATH" >&2
+    echo "  Enter the dev shell: nix develop  (or enable direnv)" >&2
+    exit 127
+  fi
+  if ! command -v ctest >/dev/null 2>&1; then
+    echo "cpp-run-tests: ctest not found on PATH" >&2
+    exit 127
+  fi
+
+  local root
+  root="$(repo_root)"
+  cd "$root"
+
+  ensure_configured "$root"
+
+  # Reconfigure if tests were previously disabled.
+  if grep -q 'DRAGONFLY_BUILD_TESTS:BOOL=OFF' "$root/build/CMakeCache.txt" 2>/dev/null; then
+    cmake -B "$root/build" -DDRAGONFLY_BUILD_TESTS=ON
+  fi
+
+  cmake --build "$root/build"
+
+  ctest --test-dir "$root/build" --output-on-failure "$@"
+}
+
+main "$@"
