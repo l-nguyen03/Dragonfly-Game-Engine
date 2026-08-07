@@ -10,8 +10,7 @@ namespace {
 
 std::string ReadFile(const std::filesystem::path& path) {
   std::ifstream in(path);
-  return std::string(std::istreambuf_iterator<char>(in),
-                     std::istreambuf_iterator<char>());
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
 class LogManagerTest : public ::testing::Test {
@@ -55,9 +54,9 @@ TEST_F(LogManagerTest, SetOutFileThenWriteLogSuccess) {
   const auto result =
       log.WriteLog(df::LogManager::LogLevel::Info, "hello {}", 1);
   ASSERT_TRUE(result.has_value());
-  EXPECT_GT(*result, 0u);
+  EXPECT_GT(*result, 0U);
   const std::string content = ReadFile(path_);
-  ASSERT_GE(content.size(), 8u) << content;
+  ASSERT_GE(content.size(), 8U) << content;
   EXPECT_EQ(content.substr(8), "hello 1") << content;
 }
 
@@ -71,13 +70,13 @@ TEST_F(LogManagerTest, WriteLogFileClosedReturnsError) {
   EXPECT_EQ(result.error(), "File is closed");
 }
 
-TEST_F(LogManagerTest, WriteLogBelowThreshold_ReturnsZero) {
+TEST_F(LogManagerTest, WriteLogBelowThresholdReturnsZero) {
   auto& log = df::LogManager::GetInstance();
   log.SetLogLevel(df::LogManager::LogLevel::Warn);
   const auto result =
       log.WriteLog(df::LogManager::LogLevel::Info, "filtered {}", 1);
   ASSERT_TRUE(result.has_value());
-  EXPECT_EQ(*result, 0u);
+  EXPECT_EQ(*result, 0U);
   EXPECT_TRUE(ReadFile(path_).empty());
 }
 
@@ -86,23 +85,23 @@ TEST_F(LogManagerTest, SetLogLevelFiltersWrites) {
   log.SetLogLevel(df::LogManager::LogLevel::Warn);
 
   EXPECT_EQ(log.WriteLog(df::LogManager::LogLevel::Trace, "t").value_or(999),
-            0u);
+            0U);
   EXPECT_EQ(log.WriteLog(df::LogManager::LogLevel::Debug, "d").value_or(999),
-            0u);
+            0U);
   EXPECT_EQ(log.WriteLog(df::LogManager::LogLevel::Info, "i").value_or(999),
-            0u);
+            0U);
 
   const auto warn = log.WriteLog(df::LogManager::LogLevel::Warn, "warn-msg");
   const auto err = log.WriteLog(df::LogManager::LogLevel::Error, "err-msg");
   ASSERT_TRUE(warn.has_value());
   ASSERT_TRUE(err.has_value());
-  EXPECT_GT(*warn, 0u);
-  EXPECT_GT(*err, 0u);
+  EXPECT_GT(*warn, 0U);
+  EXPECT_GT(*err, 0U);
 
   const std::string content = ReadFile(path_);
-  EXPECT_EQ(content.find("t"), std::string::npos);
-  EXPECT_EQ(content.find("d"), std::string::npos);
-  EXPECT_EQ(content.find("i"), std::string::npos);
+  EXPECT_EQ(content.find('t'), std::string::npos);
+  EXPECT_EQ(content.find('d'), std::string::npos);
+  EXPECT_EQ(content.find('i'), std::string::npos);
   EXPECT_NE(content.find("warn-msg"), std::string::npos) << content;
   EXPECT_NE(content.find("err-msg"), std::string::npos) << content;
 }
@@ -115,7 +114,7 @@ TEST_F(LogManagerTest, SetFlushTrueStillSucceeds) {
   EXPECT_NE(ReadFile(path_).find("flushed"), std::string::npos);
 }
 
-TEST_F(LogManagerTest, StartUp_WritesStartedLine) {
+TEST_F(LogManagerTest, StartUpWritesStartedLine) {
   auto& log = df::LogManager::GetInstance();
   const auto started = log.StartUp();
   ASSERT_TRUE(started.has_value()) << started.error();

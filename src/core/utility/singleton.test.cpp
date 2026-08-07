@@ -19,9 +19,10 @@ TEST(Singleton, GetInstanceSameAddress) {
 }
 
 TEST(Singleton, GetInstanceIsUsable) {
+  constexpr int kMarker = 99;
   Dummy& first = df::Singleton<Dummy>::GetInstance();
-  first.value = 99;
-  EXPECT_EQ(df::Singleton<Dummy>::GetInstance().value, 99);
+  first.value = kMarker;
+  EXPECT_EQ(df::Singleton<Dummy>::GetInstance().value, kMarker);
 }
 
 TEST(Singleton, NotCopyableNotMovable) {

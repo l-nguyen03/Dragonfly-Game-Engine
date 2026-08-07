@@ -33,8 +33,8 @@ jobs:
       - name: Check formatting
         run: nix develop --command ./.grok/bin/cpp-format --check
 
-  lint-and-test:
-    name: Lint and test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,8 +48,36 @@ jobs:
       - name: Cache Nix store
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: nix-build-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix') }}
-          restore-prefixes-first-match: nix-build-${{ runner.os }}-
+          primary-key: nix-lint-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix') }}
+          restore-prefixes-first-match: nix-lint-${{ runner.os }}-
+          gc-max-store-size-linux: 5G
+
+      - name: Configure
+        run: >
+          nix develop --command cmake -B build -GNinja
+          -DDRAGONFLY_BUILD_TESTS=OFF
+          -DDRAGONFLY_BUILD_BENCHMARKS=OFF
+
+      - name: Lint
+        run: nix develop --command ./.grok/bin/cpp-lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-test-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix') }}
+          restore-prefixes-first-match: nix-test-${{ runner.os }}-
           gc-max-store-size-linux: 5G
 
       - name: Configure
@@ -60,9 +88,6 @@ jobs:
 
       - name: Build
         run: nix develop --command cmake --build build
-
-      - name: Lint
-        run: nix develop --command ./.grok/bin/cpp-lint
 
       - name: Test
         run: nix develop --command ctest --test-dir build --output-on-failure

@@ -2,21 +2,25 @@
 #define DRAGONFLY_SINGLETON_HPP
 
 namespace df {
-
 template <class T>
 class Singleton {
  public:
-  Singleton() = default;
   Singleton(const Singleton&) = delete;
   Singleton(Singleton&&) = delete;
   Singleton& operator=(const Singleton&) = delete;
   Singleton& operator=(Singleton&&) = delete;
-  ~Singleton() = default;
 
   static T& GetInstance() {
     static T instance;
     return instance;
   }
+
+ protected:
+  ~Singleton() = default;
+
+ private:
+  friend T;
+  Singleton() = default;
 };
 }  // namespace df
-#endif  // DRAGONFLY_UTILITY_UTILITY_HPP
+#endif  // DRAGONFLY_SINGLETON_HPP
