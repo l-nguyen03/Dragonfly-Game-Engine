@@ -35,6 +35,8 @@ class Manager {
  protected:
   std::string_view type_ = "BaseManager";
 
+  explicit Manager(std::string_view type) : type_(type) {};
+
  private:
   virtual std::expected<void, std::string_view> StartUpImpl() = 0;
   virtual std::expected<void, std::string_view> ShutDownImpl() = 0;

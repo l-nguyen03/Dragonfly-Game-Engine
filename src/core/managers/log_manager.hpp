@@ -51,9 +51,10 @@ class LogManager : public Manager, public Singleton<LogManager> {
     return 0;
   };
 
+ protected:
  private:
   friend Singleton<LogManager>;
-  LogManager() = default;
+  LogManager() : Manager("LogManager") {};
 
   std::expected<void, std::string_view> StartUpImpl() override {
     return WriteLog(LogLevel::Info, "LogManager started")
