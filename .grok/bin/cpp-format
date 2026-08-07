@@ -9,10 +9,15 @@ Usage: cpp-format [options] [files...]
 Format C++ sources with clang-format (Google Code Style).
 
 With no files, formats all C++ sources under src/.
+Runs one clang-format process per file, in parallel.
 
 Options:
   --check       Dry-run; exit non-zero if any file would change
+  -j N          Parallel jobs (default: nproc, or DF_JOBS)
   -h, --help    Show this help
+
+Environment:
+  DF_JOBS       Default parallel job count when -j is omitted
 
 Requires: clang-format (nix develop / clang-tools)
 EOF
@@ -48,8 +53,21 @@ style_args() {
   fi
 }
 
+default_jobs() {
+  if [[ -n "${DF_JOBS:-}" ]]; then
+    echo "$DF_JOBS"
+    return
+  fi
+  if command -v nproc >/dev/null 2>&1; then
+    nproc
+    return
+  fi
+  echo 4
+}
+
 main() {
   local check=0
+  local jobs=""
   local -a files=()
 
   while [[ $# -gt 0 ]]; do
@@ -60,6 +78,18 @@ main() {
         ;;
       --check)
         check=1
+        shift
+        ;;
+      -j)
+        if [[ $# -lt 2 || "$2" == -* ]]; then
+          echo "cpp-format: -j requires a positive integer" >&2
+          exit 2
+        fi
+        jobs="$2"
+        shift 2
+        ;;
+      -j*)
+        jobs="${1#-j}"
         shift
         ;;
       --)
@@ -78,6 +108,14 @@ main() {
         ;;
     esac
   done
+
+  if [[ -z "$jobs" ]]; then
+    jobs="$(default_jobs)"
+  fi
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "cpp-format: invalid job count: $jobs" >&2
+    exit 2
+  fi
 
   if ! command -v clang-format >/dev/null 2>&1; then
     echo "cpp-format: clang-format not found on PATH" >&2
@@ -102,11 +140,15 @@ main() {
   local style
   style="$(style_args "$root")"
 
+  # One process per file; xargs -P fans out across $jobs workers.
+  # Exit 123 if any invocation fails (propagates under set -e).
   if [[ "$check" -eq 1 ]]; then
     # --dry-run -Werror: non-zero if formatting would change a file
-    clang-format --dry-run -Werror "$style" "${files[@]}"
+    printf '%s\0' "${files[@]}" | xargs -0 -P "$jobs" -n 1 \
+      clang-format --dry-run -Werror "$style"
   else
-    clang-format -i "$style" "${files[@]}"
+    printf '%s\0' "${files[@]}" | xargs -0 -P "$jobs" -n 1 \
+      clang-format -i "$style"
   fi
 }
 
