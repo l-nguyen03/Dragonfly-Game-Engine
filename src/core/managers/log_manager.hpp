@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <format>
 #include <fstream>
 
@@ -11,10 +12,11 @@
 #include "utility/string.hpp"
 
 namespace df {
-constexpr std::string_view kLogFileName = "dragonfly.log";
 
 class LogManager : public Manager, public Singleton<LogManager> {
  public:
+  static constexpr std::string_view kDefaultLogFileName = "dragonfly.log";
+
   enum class LogLevel : uint8_t { Trace, Debug, Info, Warn, Error, Fatal };
 
   ~LogManager() override = default;
@@ -66,7 +68,7 @@ class LogManager : public Manager, public Singleton<LogManager> {
         .transform([]([[maybe_unused]] std::size_t byte_written) -> void {});
   };
 
-  std::ofstream out_;
+  std::ofstream out_{std::filesystem::path(kDefaultLogFileName)};
   LogLevel log_level_{LogLevel::Info};
   bool flush_after_each_write_{false};
 };
