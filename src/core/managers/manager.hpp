@@ -17,15 +17,13 @@ class Manager {
         });
   }
 
-  void ShutDown() {
-    ShutDownImpl()
-        .and_then(
-            [&is_started =
-                 this->is_started_]() -> std::expected<void, std::string_view> {
-              is_started = false;
-              return {};
-            })
-        .value();
+  std::expected<void, std::string_view> ShutDown() {
+    return ShutDownImpl().and_then(
+        [&is_started =
+             this->is_started_]() -> std::expected<void, std::string_view> {
+          is_started = false;
+          return {};
+        });
   };
 
   [[nodiscard]] bool IsStarted() const { return is_started_; }
