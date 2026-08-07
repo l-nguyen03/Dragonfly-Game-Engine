@@ -12,5 +12,8 @@ Checks: >
   readability-*,
   -modernize-use-trailing-return-type,
   -readability-identifier-length
+# Fail the tool (and CI) when any enabled check fires. Without this, clang-tidy
+# exits 0 for warnings-only output, so a green Lint job means nothing.
+WarningsAsErrors: '*'
 HeaderFilterRegex: 'src/.*'
 FormatStyle: google
