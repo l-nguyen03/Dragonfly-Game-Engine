@@ -33,6 +33,10 @@ df_add_gtest(singleton_tests
   SOURCES singleton.test.cpp
   LIBS df::utility
 )
+df_add_gtest(clock_tests
+  SOURCES clock.test.cpp
+  LIBS df::utility
+)
 df_add_benchmark(smoke_bench
   SOURCES smoke.bench.cpp
   LIBS df::utility

@@ -53,6 +53,16 @@
         CMAKE_GENERATOR = "Ninja";
         CMAKE_EXPORT_COMPILE_COMMANDS = "1";
       };
+
+      shellHook = ''
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          current="$(git config --local --get core.hooksPath 2>/dev/null || true)"
+          if [ "$current" != ".githooks" ]; then
+            git config --local core.hooksPath .githooks
+            echo "dragonfly: set core.hooksPath=.githooks"
+          fi
+        fi
+      '';
     };
   };
 }

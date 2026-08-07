@@ -13,7 +13,7 @@ C++23 game engine (SFML). Build with Nix flake + CMake/Ninja.
   - Co-locate `*.test.cpp` / `*.bench.cpp` with the unit under test; register via `df_add_gtest` / `df_add_benchmark` in that module’s `CMakeLists.txt`.
   - Binaries land under `build/tests/<module>/` and `build/benchmarks/<module>/`.
   - Root options: `DRAGONFLY_BUILD_TESTS`, `DRAGONFLY_BUILD_BENCHMARKS` (ON by default locally; OFF for `nix build`).
-- **Git hooks**: once per clone, `git config core.hooksPath .githooks` (pre-commit formats staged C++ via `cpp-format`).
+- **Git hooks**: enabled automatically via flake `shellHook` when you enter `nix develop` / direnv (pre-commit formats staged C++ via `cpp-format`). After clone, re-enter the shell so `core.hooksPath` is set to `.githooks`.
 - **CI** (GitHub Actions): `.github/workflows/ci.yml` — parallel jobs: Format (`cpp-format --check`), Lint (cmake configure + `cpp-lint`), Test (configure/build + `ctest`) in the flake dev shell.
 
 ## C++

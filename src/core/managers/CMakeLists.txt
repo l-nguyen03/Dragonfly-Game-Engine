@@ -26,3 +26,8 @@ df_add_gtest(log_manager_tests
   LIBS df::managers
 )
 
+df_add_gtest(game_manager_tests
+  SOURCES game_manager.test.cpp
+  LIBS df::managers
+)
+

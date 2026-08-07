@@ -21,7 +21,8 @@ class LogManagerTest : public ::testing::Test {
     std::filesystem::remove(path_);
     auto& log = df::LogManager::GetInstance();
     if (log.IsStarted()) {
-      log.ShutDown();
+      const auto shut = log.ShutDown();
+      ASSERT_TRUE(shut.has_value()) << shut.error();
     }
     log.SetOutFile(path_.string())
         .SetLogLevel(df::LogManager::LogLevel::Trace)
@@ -31,7 +32,8 @@ class LogManagerTest : public ::testing::Test {
   void TearDown() override {
     auto& log = df::LogManager::GetInstance();
     if (log.IsStarted()) {
-      log.ShutDown();
+      const auto shut = log.ShutDown();
+      EXPECT_TRUE(shut.has_value()) << shut.error();
     }
     std::error_code ec;
     std::filesystem::remove(path_, ec);
@@ -126,7 +128,7 @@ TEST_F(LogManagerTest, StartUpWritesStartedLine) {
 TEST_F(LogManagerTest, ShutDownWritesShutdownLine) {
   auto& log = df::LogManager::GetInstance();
   ASSERT_TRUE(log.StartUp().has_value());
-  log.ShutDown();
+  ASSERT_TRUE(log.ShutDown().has_value());
   EXPECT_FALSE(log.IsStarted());
   const std::string content = ReadFile(path_);
   EXPECT_NE(content.find("LogManager shut down"), std::string::npos) << content;
