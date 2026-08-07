@@ -10,10 +10,15 @@ Lint C++ sources with clang-tidy (Google Code Style checks).
 
 With no files, lints all C++ sources under src/.
 Uses the compilation database at build/ (same as .clangd).
+Runs one clang-tidy process per file, in parallel (serial with --fix).
 
 Options:
-  --fix        Apply clang-tidy fixes where possible
+  --fix        Apply clang-tidy fixes where possible (serial; avoids races)
+  -j N          Parallel jobs (default: nproc, or DF_JOBS; ignored with --fix)
   -h, --help    Show this help
+
+Environment:
+  DF_JOBS       Default parallel job count when -j is omitted
 
 Requires: clang-tidy (nix develop / clang-tools)
           build/compile_commands.json (cmake -B build)
@@ -46,8 +51,21 @@ fallback_checks() {
   echo 'google-*,clang-analyzer-*,bugprone-*,performance-*,portability-*,modernize-*,readability-*,-modernize-use-trailing-return-type,-readability-identifier-length'
 }
 
+default_jobs() {
+  if [[ -n "${DF_JOBS:-}" ]]; then
+    echo "$DF_JOBS"
+    return
+  fi
+  if command -v nproc >/dev/null 2>&1; then
+    nproc
+    return
+  fi
+  echo 4
+}
+
 main() {
   local fix=0
+  local jobs=""
   local -a files=()
 
   while [[ $# -gt 0 ]]; do
@@ -58,6 +76,18 @@ main() {
         ;;
       --fix)
         fix=1
+        shift
+        ;;
+      -j)
+        if [[ $# -lt 2 || "$2" == -* ]]; then
+          echo "cpp-lint: -j requires a positive integer" >&2
+          exit 2
+        fi
+        jobs="$2"
+        shift 2
+        ;;
+      -j*)
+        jobs="${1#-j}"
         shift
         ;;
       --)
@@ -76,6 +106,14 @@ main() {
         ;;
     esac
   done
+
+  if [[ -z "$jobs" ]]; then
+    jobs="$(default_jobs)"
+  fi
+  if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "cpp-lint: invalid job count: $jobs" >&2
+    exit 2
+  fi
 
   if ! command -v clang-tidy >/dev/null 2>&1; then
     echo "cpp-lint: clang-tidy not found on PATH" >&2
@@ -113,7 +151,15 @@ main() {
     tidy_args+=(-fix)
   fi
 
-  clang-tidy "${tidy_args[@]}" "${files[@]}"
+  if [[ "$fix" -eq 1 ]]; then
+    # Serial: concurrent -fix can race on shared headers.
+    clang-tidy "${tidy_args[@]}" "${files[@]}"
+  else
+    # One process per file; xargs -P fans out across $jobs workers.
+    # Exit 123 if any invocation fails (propagates under set -e).
+    printf '%s\0' "${files[@]}" | xargs -0 -P "$jobs" -n 1 \
+      clang-tidy "${tidy_args[@]}"
+  fi
 }
 
 main "$@"
