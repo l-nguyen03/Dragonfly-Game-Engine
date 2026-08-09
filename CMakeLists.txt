@@ -21,8 +21,9 @@ endif()
 
 add_subdirectory(src/core/utility)
 add_subdirectory(src/core/managers)
+add_subdirectory(src/core/objects)
 
 add_executable(dragonfly src/main.cpp)
-target_link_libraries(dragonfly PRIVATE df::managers)
+target_link_libraries(dragonfly PRIVATE df::managers df::objects)
 
 install(TARGETS dragonfly RUNTIME DESTINATION bin)
