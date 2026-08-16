@@ -20,10 +20,6 @@ class LogManagerTest : public ::testing::Test {
             ("df_log_" + std::to_string(n_++) + ".log");
     std::filesystem::remove(path_);
     auto& log = df::LogManager::GetInstance();
-    if (log.IsStarted()) {
-      const auto shut = log.ShutDown();
-      ASSERT_TRUE(shut.has_value()) << shut.error();
-    }
     log.SetOutFile(path_.string())
         .SetLogLevel(df::LogManager::LogLevel::Trace)
         .SetFlush(true);
@@ -31,10 +27,10 @@ class LogManagerTest : public ::testing::Test {
 
   void TearDown() override {
     auto& log = df::LogManager::GetInstance();
-    if (log.IsStarted()) {
-      const auto shut = log.ShutDown();
-      EXPECT_TRUE(shut.has_value()) << shut.error();
-    }
+    // Re-open in case a test closed the stream (empty SetOutFile).
+    log.SetOutFile(path_.string()).SetFlush(true);
+    const auto shut = ShutDown(log);
+    EXPECT_TRUE(shut.has_value()) << shut.error();
     std::error_code ec;
     std::filesystem::remove(path_, ec);
   }
@@ -118,18 +114,16 @@ TEST_F(LogManagerTest, SetFlushTrueStillSucceeds) {
 
 TEST_F(LogManagerTest, StartUpWritesStartedLine) {
   auto& log = df::LogManager::GetInstance();
-  const auto started = log.StartUp();
+  const auto started = StartUp(log);
   ASSERT_TRUE(started.has_value()) << started.error();
-  EXPECT_TRUE(log.IsStarted());
   const std::string content = ReadFile(path_);
   EXPECT_NE(content.find("LogManager started"), std::string::npos) << content;
 }
 
 TEST_F(LogManagerTest, ShutDownWritesShutdownLine) {
   auto& log = df::LogManager::GetInstance();
-  ASSERT_TRUE(log.StartUp().has_value());
-  ASSERT_TRUE(log.ShutDown().has_value());
-  EXPECT_FALSE(log.IsStarted());
+  ASSERT_TRUE(StartUp(log).has_value());
+  ASSERT_TRUE(ShutDown(log).has_value());
   const std::string content = ReadFile(path_);
   EXPECT_NE(content.find("LogManager shut down"), std::string::npos) << content;
 }

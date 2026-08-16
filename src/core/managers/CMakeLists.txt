@@ -19,6 +19,7 @@ target_compile_features(df_managers INTERFACE cxx_std_23)
 
 # managers depends on utility (include paths and compile features propagate).
 target_link_libraries(df_managers INTERFACE df::utility)
+target_link_libraries(df_managers INTERFACE df::objects)
 
 # Co-located unit tests (gated by root options).
 df_add_gtest(log_manager_tests
@@ -28,6 +29,16 @@ df_add_gtest(log_manager_tests
 
 df_add_gtest(game_manager_tests
   SOURCES game_manager.test.cpp
+  LIBS df::managers
+)
+
+df_add_gtest(world_manager_tests
+  SOURCES world_manager.test.cpp
+  LIBS df::managers
+)
+
+df_add_gtest(startup_tests
+  SOURCES startup.test.cpp
   LIBS df::managers
 )
 

@@ -9,6 +9,8 @@
 #include <string>
 #include <thread>
 
+#include "managers/log_manager.hpp"
+
 namespace {
 
 using namespace std::chrono_literals;
@@ -82,27 +84,17 @@ class GameManagerTest : public ::testing::Test {
     std::filesystem::remove(path_);
 
     auto& log = df::LogManager::GetInstance();
-    if (log.IsStarted()) {
-      const auto shut = log.ShutDown();
-      ASSERT_TRUE(shut.has_value()) << shut.error();
-    }
     log.SetOutFile(path_.string())
         .SetLogLevel(df::LogManager::LogLevel::Trace)
         .SetFlush(true);
 
     auto& game = df::GameManager::GetInstance();
-    // Stop a leaked Run and clear sticky game_over_ via ShutDownImpl.
     game.SetGameOver();
     {
-      const auto shut = game.ShutDown();
+      const auto shut = ShutDown(game);
       ASSERT_TRUE(shut.has_value()) << shut.error();
     }
 
-    // GameManager::ShutDown shuts LogManager; re-point log for this test.
-    if (log.IsStarted()) {
-      const auto shut = log.ShutDown();
-      ASSERT_TRUE(shut.has_value()) << shut.error();
-    }
     log.SetOutFile(path_.string())
         .SetLogLevel(df::LogManager::LogLevel::Trace)
         .SetFlush(true);
@@ -111,15 +103,14 @@ class GameManagerTest : public ::testing::Test {
   void TearDown() override {
     auto& game = df::GameManager::GetInstance();
     game.SetGameOver();
-    // Always ShutDown so game_over_ is cleared even when IsStarted is false.
     {
-      const auto shut = game.ShutDown();
+      const auto shut = ShutDown(game);
       EXPECT_TRUE(shut.has_value()) << shut.error();
     }
 
     auto& log = df::LogManager::GetInstance();
-    if (log.IsStarted()) {
-      const auto shut = log.ShutDown();
+    {
+      const auto shut = ShutDown(log);
       EXPECT_TRUE(shut.has_value()) << shut.error();
     }
     std::error_code ec;
@@ -133,14 +124,6 @@ class GameManagerTest : public ::testing::Test {
 int GameManagerTest::n_ = 0;
 
 }  // namespace
-
-TEST_F(GameManagerTest, GetTypeIsGameManager) {
-  EXPECT_EQ(df::GameManager::GetInstance().GetType(), "GameManager");
-}
-
-TEST_F(GameManagerTest, IsStartedFalseByDefault) {
-  EXPECT_FALSE(df::GameManager::GetInstance().IsStarted());
-}
 
 TEST_F(GameManagerTest, SleepForNegativeReturnsNullopt) {
   const auto result = df::GameManager::GetInstance().SleepFor(-1ms);
@@ -213,42 +196,30 @@ TEST_F(GameManagerTest, RunApproximatesFramePacingForMultipleFrames) {
   EXPECT_LE(wall, budget + kTimingSlack);
 }
 
-TEST_F(GameManagerTest, StartUpStartsLogManagerAndWritesLine) {
+TEST_F(GameManagerTest, StartUpWritesGameLineOnly) {
   auto& game = df::GameManager::GetInstance();
-  const auto started = game.StartUp();
+  const auto started = StartUp(game);
   ASSERT_TRUE(started.has_value()) << started.error();
-
-  EXPECT_TRUE(game.IsStarted());
-  EXPECT_TRUE(df::LogManager::GetInstance().IsStarted());
 
   const std::string content = ReadFile(path_);
   EXPECT_NE(content.find("GameManager started"), std::string::npos) << content;
-  EXPECT_NE(content.find("LogManager started"), std::string::npos) << content;
+  EXPECT_EQ(content.find("LogManager started"), std::string::npos) << content;
 }
 
-TEST_F(GameManagerTest, ShutDownWritesLineAndClearsStarted) {
+TEST_F(GameManagerTest, ShutDownWritesLine) {
   auto& game = df::GameManager::GetInstance();
-  ASSERT_TRUE(game.StartUp().has_value());
-  ASSERT_TRUE(game.ShutDown().has_value());
-  EXPECT_FALSE(game.IsStarted());
+  ASSERT_TRUE(StartUp(game).has_value());
+  ASSERT_TRUE(ShutDown(game).has_value());
 
   const std::string content = ReadFile(path_);
   EXPECT_NE(content.find("GameManager shut down"), std::string::npos)
       << content;
-  EXPECT_NE(content.find("LogManager shut down"), std::string::npos) << content;
 }
 
 TEST_F(GameManagerTest, ShutDownClearsGameOverSoRunCanLoopAgain) {
   auto& game = df::GameManager::GetInstance();
   game.SetGameOver();
-  // Clears game_over_ via ShutDownImpl.
-  ASSERT_TRUE(game.ShutDown().has_value());
-
-  // Re-arm log after ShutDown (LogManager was shut down by GameManager).
-  auto& log = df::LogManager::GetInstance();
-  log.SetOutFile(path_.string())
-      .SetLogLevel(df::LogManager::LogLevel::Trace)
-      .SetFlush(true);
+  ASSERT_TRUE(ShutDown(game).has_value());
 
   RunOnThread run;
   std::this_thread::sleep_for(df::GameManager::kDefaultFrameTime / 2);

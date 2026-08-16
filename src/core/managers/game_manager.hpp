@@ -3,18 +3,20 @@
 
 #include <atomic>
 #include <chrono>
+#include <expected>
 #include <optional>
+#include <string_view>
 #include <thread>
 
 #include "managers/log_manager.hpp"
-#include "managers/manager.hpp"
 #include "utility/clock.hpp"
 #include "utility/singleton.hpp"
 
 namespace df {
 
-class GameManager : public Manager, public Singleton<GameManager> {
+class GameManager : public Singleton<GameManager> {
  public:
+  static constexpr std::string_view kName = "GameManager";
   static constexpr std::chrono::milliseconds kDefaultFrameTime{30};
 
   std::expected<void, std::string_view> Run() {
@@ -46,28 +48,27 @@ class GameManager : public Manager, public Singleton<GameManager> {
 
  private:
   friend Singleton<GameManager>;
-  GameManager() : Manager("GameManager") {};
+  GameManager() = default;
 
-  std::expected<void, std::string_view> StartUpImpl() override {
-    return LogManager::GetInstance()
-        .StartUp()
-        .and_then([]() {
-          return LogManager::GetInstance().WriteLog(LogManager::LogLevel::Info,
-                                                    "GameManager started");
-        })
-        .transform([]([[maybe_unused]] auto byte_written) {});
-  };
+  friend std::expected<void, std::string_view> StartUp(GameManager& manager) {
+    manager.game_over_.clear(std::memory_order_relaxed);
+    if (const auto r = LogManager::GetInstance().WriteLog(
+            LogManager::LogLevel::Info, "{} started", kName);
+        !r) {
+      return std::unexpected(r.error());
+    }
+    return {};
+  }
 
-  std::expected<void, std::string_view> ShutDownImpl() override {
-    game_over_.clear(std::memory_order_relaxed);
-    return LogManager::GetInstance()
-        .ShutDown()
-        .and_then([]() {
-          return LogManager::GetInstance().WriteLog(LogManager::LogLevel::Info,
-                                                    "GameManager shut down");
-        })
-        .transform([]([[maybe_unused]] auto byte_written) {});
-  };
+  friend std::expected<void, std::string_view> ShutDown(GameManager& manager) {
+    manager.game_over_.clear(std::memory_order_relaxed);
+    if (const auto r = LogManager::GetInstance().WriteLog(
+            LogManager::LogLevel::Info, "{} shut down", kName);
+        !r) {
+      return std::unexpected(r.error());
+    }
+    return {};
+  }
 
   std::chrono::milliseconds frame_time_{kDefaultFrameTime};
   Clock game_clock_;

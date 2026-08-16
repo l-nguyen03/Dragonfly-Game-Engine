@@ -6,35 +6,34 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <string_view>
 
-#include "managers/manager.hpp"
 #include "utility/singleton.hpp"
 #include "utility/string.hpp"
 
 namespace df {
 
-class LogManager : public Manager, public Singleton<LogManager> {
+class LogManager : public Singleton<LogManager> {
  public:
+  static constexpr std::string_view kName = "LogManager";
   static constexpr std::string_view kDefaultLogFileName = "dragonfly.log";
 
   enum class LogLevel : uint8_t { Trace, Debug, Info, Warn, Error, Fatal };
 
-  ~LogManager() override = default;
-
   LogManager& SetFlush(bool do_flush) {
     flush_after_each_write_ = do_flush;
     return *this;
-  };
+  }
 
   LogManager& SetLogLevel(LogLevel log_level) {
     log_level_ = log_level;
     return *this;
-  };
+  }
 
   LogManager& SetOutFile(std::string_view file_name) {
     out_ = std::ofstream(std::string{file_name});
     return *this;
-  };
+  }
 
   template <typename... Args>
   std::expected<std::size_t, std::string_view> WriteLog(
@@ -51,22 +50,27 @@ class LogManager : public Manager, public Singleton<LogManager> {
       return std::unexpected("File is closed");
     }
     return 0;
-  };
+  }
 
- protected:
  private:
   friend Singleton<LogManager>;
-  LogManager() : Manager("LogManager") {};
+  LogManager() = default;
 
-  std::expected<void, std::string_view> StartUpImpl() override {
-    return WriteLog(LogLevel::Info, "LogManager started")
-        .transform([]([[maybe_unused]] std::size_t byte_written) -> void {});
-  };
+  friend std::expected<void, std::string_view> StartUp(LogManager& manager) {
+    if (const auto r = manager.WriteLog(LogLevel::Info, "{} started", kName);
+        !r) {
+      return std::unexpected(r.error());
+    }
+    return {};
+  }
 
-  std::expected<void, std::string_view> ShutDownImpl() override {
-    return WriteLog(LogLevel::Info, "LogManager shut down")
-        .transform([]([[maybe_unused]] std::size_t byte_written) -> void {});
-  };
+  friend std::expected<void, std::string_view> ShutDown(LogManager& manager) {
+    if (const auto r = manager.WriteLog(LogLevel::Info, "{} shut down", kName);
+        !r) {
+      return std::unexpected(r.error());
+    }
+    return {};
+  }
 
   std::ofstream out_{std::filesystem::path(kDefaultLogFileName)};
   LogLevel log_level_{LogLevel::Info};
