@@ -4,12 +4,13 @@
 #include <optional>
 #include <string_view>
 
+#include "objects/event.hpp"
 #include "objects/vector.hpp"
 
 namespace df {
 class GameObject {
  public:
-  GameObject(std::string_view type, unsigned int id) : type_(type), id_(id) {};
+  GameObject(std::string_view type, unsigned int id) : type(type), id_(id) {};
 
   ~GameObject() = default;
   GameObject(const GameObject&) = delete;
@@ -21,10 +22,13 @@ class GameObject {
 
   void MoveTo(Vector desired) noexcept { position_ = desired; }
 
+  virtual bool HandleEvent(const Event& event) { return true; };
+
+  const std::string_view type;
+
  private:
   Vector position_;
   std::optional<unsigned int> id_;
-  const std::string_view type_;
 };
 }  // namespace df
 #endif  // DRAGONFLY_OBJECT_HPP

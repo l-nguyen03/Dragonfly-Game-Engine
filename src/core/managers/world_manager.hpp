@@ -35,10 +35,18 @@ class WorldManager : public Singleton<WorldManager> {
     return true;
   }
 
-  [[nodiscard]] auto GetAllObjects() const {
+  [[nodiscard]] decltype(auto) GetAllObjects() const {
     return active_objects_ |
            std::views::transform([](const std::unique_ptr<GameObject>& object)
                                      -> const GameObject& { return *object; });
+  }
+
+  [[nodiscard]] decltype(auto) GetAllObjects() {
+    return active_objects_ |
+           std::views::transform(
+               [](const std::unique_ptr<GameObject>& object) -> GameObject& {
+                 return *object;
+               });
   }
 
   [[nodiscard]] std::vector<std::string_view> GetObjectTypes() const {

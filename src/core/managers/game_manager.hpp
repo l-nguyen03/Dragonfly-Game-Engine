@@ -9,6 +9,8 @@
 #include <thread>
 
 #include "managers/log_manager.hpp"
+#include "managers/world_manager.hpp"
+#include "objects/event.hpp"
 #include "utility/clock.hpp"
 #include "utility/singleton.hpp"
 
@@ -20,15 +22,21 @@ class GameManager : public Singleton<GameManager> {
   static constexpr std::chrono::milliseconds kDefaultFrameTime{30};
 
   std::expected<void, std::string_view> Run() {
+    std::size_t step{0};
     std::chrono::milliseconds adjusted_sleep_time{0};
+    StepEvent event{step};
     using namespace std::chrono_literals;
     while (!game_over_.test(std::memory_order_relaxed)) {
       game_clock_.UpdatePreviousTime();
       // Do Stuff
+      for (auto& object : WorldManager::GetInstance().GetAllObjects()) {
+        object.HandleEvent(event);
+      };
       const auto actual_frame_time = game_clock_.Delta();
       adjusted_sleep_time =
           SleepFor(frame_time_ - actual_frame_time - adjusted_sleep_time)
               .value_or(0ms);
+      event.AdvanceStep();
     }
     return {};
   }
